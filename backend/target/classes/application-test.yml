@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:kaoyan_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+app:
+  identity:
+    demo-user-id: test-user
+    demo-nickname: Test User
+  ai:
+    enabled: false
+    default-provider: glm
+    timeout-ms: 3000
+    max-history-messages: 10
+    system-prompt: test-system-prompt
+    providers:
+      glm:
+        api-key: test-key
+        base-url: http://localhost:0/api/paas/v4
+        model-name: glm-test
+      openai:
+        api-key: test-openai-key
+        base-url: http://localhost:0/v1
+        model-name: gpt-test

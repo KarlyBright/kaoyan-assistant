@@ -1,0 +1,8 @@
+com\frontier\kaoyan\backend\BackendApplicationTests.class
+com\frontier\kaoyan\backend\chat\glm\GlmChatResponderTest$FixedResponseHandler.class
+com\frontier\kaoyan\backend\JsonTestUtils.class
+com\frontier\kaoyan\backend\chat\glm\GlmChatResponderTest.class
+com\frontier\kaoyan\backend\chat\RoutingChatResponderTest.class
+com\frontier\kaoyan\backend\chat\glm\GlmStreamParserTest.class
+com\frontier\kaoyan\backend\chat\openai\OpenAiChatResponderTest$FixedResponseHandler.class
+com\frontier\kaoyan\backend\chat\openai\OpenAiChatResponderTest.class
