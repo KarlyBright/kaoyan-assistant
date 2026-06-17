@@ -1,0 +1,9 @@
+2026-04-19 11:52:00.468223+08:00 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "STUDY_WEEKLY_PLAN" not found; SQL statement:
+ DELETE FROM study_weekly_plan [42102-224]
+2026-04-19 11:52:00.469223+08:00 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "STUDY_PLAN_PHASE" not found; SQL statement:
+ DELETE FROM study_plan_phase [42102-224]
+2026-04-19 11:52:00.469223+08:00 jdbc[3]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Table "STUDY_PLAN" not found; SQL statement:
+ DELETE FROM study_plan [42102-224]

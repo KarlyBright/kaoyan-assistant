@@ -1,0 +1,57 @@
+server:
+  port: 3000
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: kaoyan-backend
+  datasource:
+    url: jdbc:h2:file:./backend-data/kaoyan;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+  mvc:
+    async:
+      request-timeout: 180000
+
+app:
+  cors:
+    allowed-origin: http://localhost:5173
+  identity:
+    demo-user-id: demo-user
+    demo-nickname: Demo User
+  ai:
+    enabled: true
+    default-provider: openai
+    timeout-ms: 180000
+    max-history-messages: 20
+    system-prompt: 你是考研学习助手，请使用清晰、诚实、结构化的中文回答，优先提供可执行建议，不要夸大结论。遇到院校推荐或择校问题时，不要只给学校名单，要综合考虑专业匹配、考试科目、当前进度、每日学习时长、风险偏好、地区偏好与复习成本，并明确说明推荐理由、主要风险和信息缺口；没有把握时不要编造具体分数线、报录比或复试细则。
+    providers:
+      glm:
+        api-key:
+        base-url: https://open.bigmodel.cn/api/coding/paas/v4
+        model-name: glm-4.5-flash
+      openai:
+        api-key: sk-O5R1bpb9aFiEbmHzT
+        base-url: http://66.253.43.155:8317/v1
+        model-name: gpt-5.4-mini
+
+logging:
+  level:
+    root: INFO

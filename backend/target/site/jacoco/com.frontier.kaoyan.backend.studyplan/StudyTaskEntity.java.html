@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StudyTaskEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">kaoyan-backend</a> &gt; <a href="index.source.html" class="el_package">com.frontier.kaoyan.backend.studyplan</a> &gt; <span class="el_source">StudyTaskEntity.java</span></div><h1>StudyTaskEntity.java</h1><pre class="source lang-java linenums">package com.frontier.kaoyan.backend.studyplan;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = &quot;study_task&quot;)
+<span class="fc" id="L10">public class StudyTaskEntity {</span>
+
+    @Id
+    @Column(nullable = false, length = 64)
+    private String id;
+
+    @Column(name = &quot;user_id&quot;, nullable = false, length = 64)
+    private String userId;
+
+    @Column(nullable = false, length = 255)
+    private String title;
+
+    @Column(nullable = false)
+    private boolean completed;
+
+    @Column(name = &quot;date_value&quot;, nullable = false, length = 32)
+    private String date;
+
+    @Column
+    private Integer duration;
+
+    @Column(length = 16)
+    private String priority;
+
+    @Column(name = &quot;created_at&quot;, nullable = false)
+    private long createdAt;
+
+    @Column(name = &quot;updated_at&quot;, nullable = false)
+    private long updatedAt;
+
+    public String getId() {
+<span class="fc" id="L41">        return id;</span>
+    }
+
+    public void setId(String id) {
+<span class="fc" id="L45">        this.id = id;</span>
+<span class="fc" id="L46">    }</span>
+
+    public String getUserId() {
+<span class="nc" id="L49">        return userId;</span>
+    }
+
+    public void setUserId(String userId) {
+<span class="fc" id="L53">        this.userId = userId;</span>
+<span class="fc" id="L54">    }</span>
+
+    public String getTitle() {
+<span class="fc" id="L57">        return title;</span>
+    }
+
+    public void setTitle(String title) {
+<span class="fc" id="L61">        this.title = title;</span>
+<span class="fc" id="L62">    }</span>
+
+    public boolean isCompleted() {
+<span class="fc" id="L65">        return completed;</span>
+    }
+
+    public void setCompleted(boolean completed) {
+<span class="fc" id="L69">        this.completed = completed;</span>
+<span class="fc" id="L70">    }</span>
+
+    public String getDate() {
+<span class="fc" id="L73">        return date;</span>
+    }
+
+    public void setDate(String date) {
+<span class="fc" id="L77">        this.date = date;</span>
+<span class="fc" id="L78">    }</span>
+
+    public Integer getDuration() {
+<span class="fc" id="L81">        return duration;</span>
+    }
+
+    public void setDuration(Integer duration) {
+<span class="fc" id="L85">        this.duration = duration;</span>
+<span class="fc" id="L86">    }</span>
+
+    public String getPriority() {
+<span class="fc" id="L89">        return priority;</span>
+    }
+
+    public void setPriority(String priority) {
+<span class="fc" id="L93">        this.priority = priority;</span>
+<span class="fc" id="L94">    }</span>
+
+    public long getCreatedAt() {
+<span class="nc" id="L97">        return createdAt;</span>
+    }
+
+    public void setCreatedAt(long createdAt) {
+<span class="fc" id="L101">        this.createdAt = createdAt;</span>
+<span class="fc" id="L102">    }</span>
+
+    public long getUpdatedAt() {
+<span class="nc" id="L105">        return updatedAt;</span>
+    }
+
+    public void setUpdatedAt(long updatedAt) {
+<span class="fc" id="L109">        this.updatedAt = updatedAt;</span>
+<span class="fc" id="L110">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

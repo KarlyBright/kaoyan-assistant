@@ -1,0 +1,5 @@
+# Created at 2026-04-18T15:39:01.989
+Boot Manifest-JAR contains absolute paths in classpath 'D:\software\code\kaoyan-stack(plan)\kaoyan-stack\backend\target\test-classes'
+Hint: <argLine>-Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
+'other' has different root
+

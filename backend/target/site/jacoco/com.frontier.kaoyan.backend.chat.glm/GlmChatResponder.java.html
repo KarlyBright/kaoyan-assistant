@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlmChatResponder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">kaoyan-backend</a> &gt; <a href="index.source.html" class="el_package">com.frontier.kaoyan.backend.chat.glm</a> &gt; <span class="el_source">GlmChatResponder.java</span></div><h1>GlmChatResponder.java</h1><pre class="source lang-java linenums">package com.frontier.kaoyan.backend.chat.glm;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.frontier.kaoyan.backend.chat.ChatResponder;
+import com.frontier.kaoyan.backend.chat.ChatResponderException;
+import com.frontier.kaoyan.backend.config.AppProperties;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(prefix = &quot;app.ai&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;)
+public class GlmChatResponder implements ChatResponder {
+
+<span class="fc" id="L30">    private static final Logger log = LoggerFactory.getLogger(GlmChatResponder.class);</span>
+
+    private final AppProperties appProperties;
+    private final ObjectMapper objectMapper;
+    private final GlmStreamParser glmStreamParser;
+    private final HttpClient httpClient;
+
+<span class="fc" id="L37">    public GlmChatResponder(AppProperties appProperties, ObjectMapper objectMapper, GlmStreamParser glmStreamParser) {</span>
+<span class="fc" id="L38">        this.appProperties = appProperties;</span>
+<span class="fc" id="L39">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L40">        this.glmStreamParser = glmStreamParser;</span>
+<span class="fc" id="L41">        this.httpClient = HttpClient.newBuilder()</span>
+<span class="fc" id="L42">            .connectTimeout(Duration.ofMillis(appProperties.getAi().getTimeoutMs()))</span>
+<span class="fc" id="L43">            .build();</span>
+<span class="fc" id="L44">    }</span>
+
+    @Override
+    public void streamReply(ChatRequest request, java.util.function.Consumer&lt;String&gt; onChunk) {
+<span class="fc" id="L48">        AppProperties.Ai ai = appProperties.getAi();</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (ai.getApiKey().isBlank()) {</span>
+<span class="fc" id="L50">            throw new ChatResponderException(</span>
+                &quot;GLM API is not configured&quot;,
+                &quot;GLM_NOT_CONFIGURED&quot;,
+                false,
+<span class="fc" id="L54">                HttpStatus.INTERNAL_SERVER_ERROR.value()</span>
+            );
+        }
+
+<span class="fc" id="L58">        List&lt;GlmChatMessage&gt; messages = buildMessages(request.messages(), ai);</span>
+<span class="fc" id="L59">        GlmChatRequest glmChatRequest = new GlmChatRequest(ai.getModel(), messages, true);</span>
+<span class="fc" id="L60">        HttpRequest httpRequest = buildHttpRequest(ai, glmChatRequest);</span>
+
+        try {
+<span class="fc" id="L63">            HttpResponse&lt;InputStream&gt; response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofInputStream());</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">            if (response.statusCode() &lt; 200 || response.statusCode() &gt;= 300) {</span>
+<span class="fc" id="L65">                throw toHttpError(response);</span>
+            }
+
+<span class="fc" id="L68">            consumeStream(response.body(), onChunk);</span>
+<span class="fc" id="L69">        } catch (ChatResponderException exception) {</span>
+<span class="fc" id="L70">            throw exception;</span>
+<span class="nc" id="L71">        } catch (InterruptedException exception) {</span>
+<span class="nc" id="L72">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L73">            throw new ChatResponderException(</span>
+                &quot;GLM request was interrupted&quot;,
+                &quot;GLM_INTERRUPTED&quot;,
+                true,
+<span class="nc" id="L77">                HttpStatus.BAD_GATEWAY.value(),</span>
+                exception
+            );
+<span class="nc" id="L80">        } catch (IOException exception) {</span>
+<span class="nc" id="L81">            log.warn(&quot;glm_stream_io_failure sessionId={} userId={}&quot;, request.sessionId(), request.userId(), exception);</span>
+<span class="nc" id="L82">            throw new ChatResponderException(</span>
+                &quot;GLM request failed&quot;,
+                &quot;GLM_IO_FAILED&quot;,
+                true,
+<span class="nc" id="L86">                HttpStatus.BAD_GATEWAY.value(),</span>
+                exception
+            );
+<span class="nc" id="L89">        } catch (RuntimeException exception) {</span>
+<span class="nc" id="L90">            log.warn(&quot;glm_stream_runtime_failure sessionId={} userId={}&quot;, request.sessionId(), request.userId(), exception);</span>
+<span class="nc" id="L91">            throw new ChatResponderException(</span>
+                &quot;GLM request failed&quot;,
+                &quot;GLM_RUNTIME_FAILED&quot;,
+                true,
+<span class="nc" id="L95">                HttpStatus.BAD_GATEWAY.value(),</span>
+                exception
+            );
+<span class="fc" id="L98">        }</span>
+<span class="fc" id="L99">    }</span>
+
+    private HttpRequest buildHttpRequest(AppProperties.Ai ai, GlmChatRequest request) {
+        try {
+<span class="fc" id="L103">            String body = objectMapper.writeValueAsString(request);</span>
+<span class="fc" id="L104">            return HttpRequest.newBuilder(resolveCompletionsUri(ai.getBaseUrl()))</span>
+<span class="fc" id="L105">                .timeout(Duration.ofMillis(ai.getTimeoutMs()))</span>
+<span class="fc" id="L106">                .header(&quot;Authorization&quot;, &quot;Bearer &quot; + ai.getApiKey())</span>
+<span class="fc" id="L107">                .header(&quot;Content-Type&quot;, &quot;application/json&quot;)</span>
+<span class="fc" id="L108">                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))</span>
+<span class="fc" id="L109">                .build();</span>
+<span class="nc" id="L110">        } catch (IOException exception) {</span>
+<span class="nc" id="L111">            throw new ChatResponderException(</span>
+                &quot;GLM request failed&quot;,
+                &quot;GLM_REQUEST_BUILD_FAILED&quot;,
+                false,
+<span class="nc" id="L115">                HttpStatus.INTERNAL_SERVER_ERROR.value(),</span>
+                exception
+            );
+        }
+    }
+
+    private void consumeStream(InputStream inputStream, java.util.function.Consumer&lt;String&gt; onChunk) throws IOException {
+<span class="fc" id="L122">        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {</span>
+            String line;
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">            while ((line = reader.readLine()) != null) {</span>
+<span class="fc" id="L125">                GlmStreamParser.ParsedChunk parsedChunk = glmStreamParser.parseLine(line);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">                if (parsedChunk.type() == GlmStreamParser.Type.DONE) {</span>
+<span class="fc" id="L127">                    return;</span>
+                }
+<span class="fc bfc" id="L129" title="All 2 branches covered.">                if (parsedChunk.type() == GlmStreamParser.Type.CONTENT) {</span>
+<span class="fc" id="L130">                    onChunk.accept(parsedChunk.content());</span>
+                }
+<span class="fc" id="L132">            }</span>
+<span class="fc" id="L133">        }</span>
+<span class="nc" id="L134">    }</span>
+
+    private ChatResponderException toHttpError(HttpResponse&lt;InputStream&gt; response) throws IOException {
+<span class="fc" id="L137">        String body = new String(response.body().readAllBytes(), StandardCharsets.UTF_8);</span>
+<span class="fc" id="L138">        String message = extractErrorMessage(body);</span>
+<span class="pc bpc" id="L139" title="2 of 4 branches missed.">        boolean retryable = response.statusCode() &gt;= 500 || response.statusCode() == HttpStatus.TOO_MANY_REQUESTS.value();</span>
+<span class="fc" id="L140">        return new ChatResponderException(</span>
+            message,
+<span class="fc" id="L142">            &quot;GLM_HTTP_&quot; + response.statusCode(),</span>
+            retryable,
+<span class="fc" id="L144">            response.statusCode()</span>
+        );
+    }
+
+    private String extractErrorMessage(String body) {
+<span class="pc bpc" id="L149" title="2 of 4 branches missed.">        if (body == null || body.isBlank()) {</span>
+<span class="nc" id="L150">            return &quot;GLM request failed&quot;;</span>
+        }
+
+        try {
+<span class="fc" id="L154">            JsonNode root = objectMapper.readTree(body);</span>
+<span class="fc" id="L155">            String errorMessage = root.path(&quot;error&quot;).path(&quot;message&quot;).asText(&quot;&quot;);</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">            if (!errorMessage.isBlank()) {</span>
+<span class="fc" id="L157">                return errorMessage;</span>
+            }
+<span class="nc" id="L159">            String message = root.path(&quot;message&quot;).asText(&quot;&quot;);</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">            if (!message.isBlank()) {</span>
+<span class="nc" id="L161">                return message;</span>
+            }
+<span class="nc" id="L163">        } catch (IOException ignored) {</span>
+<span class="nc" id="L164">            return body;</span>
+<span class="nc" id="L165">        }</span>
+
+<span class="nc" id="L167">        return &quot;GLM request failed&quot;;</span>
+    }
+
+    private List&lt;GlmChatMessage&gt; buildMessages(List&lt;ChatResponder.ConversationMessage&gt; conversationMessages, AppProperties.Ai ai) {
+<span class="fc" id="L171">        List&lt;ChatResponder.ConversationMessage&gt; trimmedMessages = conversationMessages;</span>
+<span class="fc" id="L172">        int maxHistoryMessages = ai.getMaxHistoryMessages();</span>
+<span class="pc bpc" id="L173" title="2 of 4 branches missed.">        if (maxHistoryMessages &gt; 0 &amp;&amp; conversationMessages.size() &gt; maxHistoryMessages) {</span>
+<span class="nc" id="L174">            trimmedMessages = conversationMessages.subList(conversationMessages.size() - maxHistoryMessages, conversationMessages.size());</span>
+        }
+
+<span class="fc" id="L177">        java.util.ArrayList&lt;GlmChatMessage&gt; messages = new java.util.ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        if (!ai.getSystemPrompt().isBlank()) {</span>
+<span class="fc" id="L179">            messages.add(new GlmChatMessage(&quot;system&quot;, ai.getSystemPrompt()));</span>
+        }
+
+<span class="fc" id="L182">        messages.addAll(trimmedMessages.stream()</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">            .filter(message -&gt; !message.content().isBlank())</span>
+<span class="fc" id="L184">            .map(message -&gt; new GlmChatMessage(message.role(), message.content()))</span>
+<span class="fc" id="L185">            .collect(Collectors.toList()));</span>
+
+<span class="fc" id="L187">        return messages;</span>
+    }
+
+    private URI resolveCompletionsUri(String baseUrl) {
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        String normalizedBaseUrl = baseUrl.endsWith(&quot;/&quot;) ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;</span>
+<span class="fc" id="L192">        return URI.create(normalizedBaseUrl + &quot;/chat/completions&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

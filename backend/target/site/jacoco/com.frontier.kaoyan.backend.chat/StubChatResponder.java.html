@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StubChatResponder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">kaoyan-backend</a> &gt; <a href="index.source.html" class="el_package">com.frontier.kaoyan.backend.chat</a> &gt; <span class="el_source">StubChatResponder.java</span></div><h1>StubChatResponder.java</h1><pre class="source lang-java linenums">package com.frontier.kaoyan.backend.chat;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConditionalOnProperty(prefix = &quot;app.ai&quot;, name = &quot;enabled&quot;, havingValue = &quot;false&quot;, matchIfMissing = true)
+<span class="fc" id="L10">public class StubChatResponder implements ChatResponder {</span>
+
+    @Override
+    public void streamReply(ChatRequest request, java.util.function.Consumer&lt;String&gt; onChunk) {
+<span class="fc" id="L14">        String latestUserMessage = request.messages().stream()</span>
+<span class="fc" id="L15">            .filter(message -&gt; &quot;user&quot;.equals(message.role()))</span>
+<span class="pc" id="L16">            .reduce((first, second) -&gt; second)</span>
+<span class="fc" id="L17">            .map(ChatResponder.ConversationMessage::content)</span>
+<span class="fc" id="L18">            .orElse(&quot;&quot;);</span>
+
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        for (String chunk : streamChunks(latestUserMessage)) {</span>
+<span class="fc" id="L21">            onChunk.accept(chunk);</span>
+<span class="fc" id="L22">        }</span>
+<span class="fc" id="L23">    }</span>
+
+    public List&lt;String&gt; streamChunks(String userMessage) {
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">        String response = buildResponse(userMessage == null ? &quot;&quot; : userMessage.trim());</span>
+<span class="fc" id="L27">        return chunk(response, 12);</span>
+    }
+
+    private String buildResponse(String userMessage) {
+<span class="fc" id="L31">        String lower = userMessage.toLowerCase();</span>
+<span class="pc bpc" id="L32" title="3 of 6 branches missed.">        if (lower.contains(&quot;school&quot;) || userMessage.contains(&quot;学校&quot;) || userMessage.contains(&quot;择校&quot;)) {</span>
+<span class="nc" id="L33">            return &quot;## School Recommendation\n\nBased on your current question, start by separating stretch, target, and safe schools. Compare exam subjects, recent cutoff trends, and whether the target program matches your current strengths. If you want, continue by listing your major, target city, and strongest subject so I can narrow the recommendations.\n&quot;;</span>
+        }
+<span class="pc bpc" id="L35" title="5 of 6 branches missed.">        if (lower.contains(&quot;plan&quot;) || userMessage.contains(&quot;计划&quot;) || userMessage.contains(&quot;安排&quot;)) {</span>
+<span class="fc" id="L36">            return &quot;## Study Plan Draft\n\nStart with a stable weekly rhythm: reserve fixed blocks for English, politics, and your core major subject. Break each day into one review task, one new-learning task, and one practice task. Keep the workload sustainable first, then increase intensity after one consistent week.\n&quot;;</span>
+        }
+<span class="nc bnc" id="L38" title="All 4 branches missed.">        if (lower.contains(&quot;english&quot;) || userMessage.contains(&quot;英语&quot;)) {</span>
+<span class="nc" id="L39">            return &quot;## English Preparation\n\nFocus on repeated exposure instead of cramming. Build a light but daily routine for vocabulary, one reading passage, and a short review. Track mistakes by type so the next session starts from weak points instead of random practice.\n&quot;;</span>
+        }
+<span class="nc" id="L41">        return &quot;Thanks for the message. This local backend is using a deterministic assistant so frontend development works without an external model. Ask about schools, study plans, or exam prep and I will respond with stable streamed markdown that the UI can render and test against.\n&quot;;</span>
+    }
+
+    private List&lt;String&gt; chunk(String text, int chunkSize) {
+<span class="fc" id="L45">        List&lt;String&gt; chunks = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (int i = 0; i &lt; text.length(); i += chunkSize) {</span>
+<span class="fc" id="L47">            chunks.add(text.substring(i, Math.min(text.length(), i + chunkSize)));</span>
+        }
+<span class="fc" id="L49">        return chunks;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ChatService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">kaoyan-backend</a> &gt; <a href="index.source.html" class="el_package">com.frontier.kaoyan.backend.chat</a> &gt; <span class="el_source">ChatService.java</span></div><h1>ChatService.java</h1><pre class="source lang-java linenums">package com.frontier.kaoyan.backend.chat;
+
+import com.frontier.kaoyan.backend.chat.api.ChatMessageResponse;
+import com.frontier.kaoyan.backend.chat.api.ChatSessionResponse;
+import com.frontier.kaoyan.backend.chat.api.ChatStreamChunkEvent;
+import com.frontier.kaoyan.backend.chat.api.ChatStreamCompleteEvent;
+import com.frontier.kaoyan.backend.chat.api.ChatStreamErrorEvent;
+import com.frontier.kaoyan.backend.chat.api.ChatStreamStartEvent;
+import com.frontier.kaoyan.backend.chat.model.ChatMessageStatus;
+import com.frontier.kaoyan.backend.chat.model.ChatRole;
+import com.frontier.kaoyan.backend.common.api.ApiException;
+import com.frontier.kaoyan.backend.common.support.ClockProvider;
+import com.frontier.kaoyan.backend.common.support.IdGenerator;
+import java.io.IOException;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+@Service
+public class ChatService {
+
+    private static final String DEFAULT_TITLE = &quot;New Chat&quot;;
+    private static final long STREAM_TIMEOUT_MS = 60000L;
+<span class="fc" id="L28">    private static final Logger log = LoggerFactory.getLogger(ChatService.class);</span>
+
+    private final ChatSessionRepository chatSessionRepository;
+    private final ChatMessageRepository chatMessageRepository;
+    private final ChatMapper chatMapper;
+    private final IdGenerator idGenerator;
+    private final ClockProvider clockProvider;
+    private final ChatResponder chatResponder;
+
+    public ChatService(
+        ChatSessionRepository chatSessionRepository,
+        ChatMessageRepository chatMessageRepository,
+        ChatMapper chatMapper,
+        IdGenerator idGenerator,
+        ClockProvider clockProvider,
+        ChatResponder chatResponder
+<span class="fc" id="L44">    ) {</span>
+<span class="fc" id="L45">        this.chatSessionRepository = chatSessionRepository;</span>
+<span class="fc" id="L46">        this.chatMessageRepository = chatMessageRepository;</span>
+<span class="fc" id="L47">        this.chatMapper = chatMapper;</span>
+<span class="fc" id="L48">        this.idGenerator = idGenerator;</span>
+<span class="fc" id="L49">        this.clockProvider = clockProvider;</span>
+<span class="fc" id="L50">        this.chatResponder = chatResponder;</span>
+<span class="fc" id="L51">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;ChatSessionResponse&gt; getSessions(String userId) {
+<span class="nc" id="L55">        return chatSessionRepository.findByUserIdOrderByUpdatedAtDesc(userId)</span>
+<span class="nc" id="L56">            .stream()</span>
+<span class="nc" id="L57">            .map(chatMapper::toSessionResponse)</span>
+<span class="nc" id="L58">            .toList();</span>
+    }
+
+    @Transactional
+    public ChatSessionResponse createSession(String userId, String firstQuestion) {
+<span class="fc" id="L63">        long now = clockProvider.now();</span>
+<span class="fc" id="L64">        ChatSessionEntity entity = new ChatSessionEntity();</span>
+<span class="fc" id="L65">        entity.setId(idGenerator.nextId());</span>
+<span class="fc" id="L66">        entity.setUserId(userId);</span>
+<span class="fc" id="L67">        entity.setTitle(resolveTitle(firstQuestion));</span>
+<span class="fc" id="L68">        entity.setCreatedAt(now);</span>
+<span class="fc" id="L69">        entity.setUpdatedAt(now);</span>
+<span class="fc" id="L70">        chatSessionRepository.save(entity);</span>
+<span class="fc" id="L71">        return chatMapper.toSessionResponse(entity);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;ChatMessageResponse&gt; getMessages(String userId, String sessionId) {
+<span class="fc" id="L76">        requireSession(userId, sessionId);</span>
+<span class="fc" id="L77">        return chatMessageRepository.findBySessionIdAndUserIdOrderByTimestampAsc(sessionId, userId)</span>
+<span class="fc" id="L78">            .stream()</span>
+<span class="fc" id="L79">            .map(chatMapper::toMessageResponse)</span>
+<span class="fc" id="L80">            .toList();</span>
+    }
+
+    public SseEmitter streamMessage(String userId, String sessionId, String message) {
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">        String trimmed = message == null ? &quot;&quot; : message.trim();</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (trimmed.isEmpty()) {</span>
+<span class="nc" id="L86">            throw new ApiException(HttpStatus.BAD_REQUEST, &quot;message: must not be blank&quot;);</span>
+        }
+
+<span class="fc" id="L89">        ChatSessionEntity existingSession = requireSession(userId, sessionId);</span>
+
+<span class="fc" id="L91">        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);</span>
+        try {
+<span class="fc" id="L93">            StreamSession streamSession = initializeStream(existingSession, userId, sessionId, trimmed);</span>
+<span class="fc" id="L94">            sendEvent(emitter, &quot;start&quot;, new ChatStreamStartEvent(</span>
+                sessionId,
+<span class="fc" id="L96">                chatMapper.toMessageResponse(streamSession.userMessage()),</span>
+<span class="fc" id="L97">                chatMapper.toMessageResponse(streamSession.assistantMessage())</span>
+            ));
+
+<span class="fc" id="L100">            StringBuilder contentBuilder = new StringBuilder();</span>
+<span class="fc" id="L101">            List&lt;ChatResponder.ConversationMessage&gt; conversationMessages = buildConversationMessages(</span>
+                userId,
+                sessionId,
+<span class="fc" id="L104">                streamSession.assistantMessage().getId()</span>
+            );
+<span class="fc" id="L106">            ChunkAccumulator chunkAccumulator = new ChunkAccumulator(streamSession.assistantMessage().getId(), emitter, contentBuilder);</span>
+<span class="fc" id="L107">            chatResponder.streamReply(</span>
+                new ChatResponder.ChatRequest(sessionId, userId, conversationMessages),
+<span class="fc" id="L109">                chunkAccumulator::append</span>
+            );
+
+<span class="fc" id="L112">            ChatMessageEntity completedAssistant = completeAssistantMessage(streamSession, contentBuilder.toString());</span>
+<span class="fc" id="L113">            sendEvent(emitter, &quot;complete&quot;, new ChatStreamCompleteEvent(sessionId, chatMapper.toMessageResponse(completedAssistant)));</span>
+<span class="fc" id="L114">            emitter.complete();</span>
+<span class="fc" id="L115">            return emitter;</span>
+<span class="fc" id="L116">        } catch (Exception exception) {</span>
+<span class="fc" id="L117">            handleStreamFailure(userId, sessionId, emitter, exception);</span>
+<span class="fc" id="L118">            return emitter;</span>
+        }
+    }
+
+    @Transactional(readOnly = true)
+    protected List&lt;ChatResponder.ConversationMessage&gt; buildConversationMessages(String userId, String sessionId, String pendingAssistantId) {
+<span class="fc" id="L124">        return chatMessageRepository.findBySessionIdAndUserIdOrderByTimestampAsc(sessionId, userId)</span>
+<span class="fc" id="L125">            .stream()</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            .filter(message -&gt; !pendingAssistantId.equals(message.getId()))</span>
+<span class="pc bpc" id="L127" title="1 of 4 branches missed.">            .filter(message -&gt; message.getRole() == ChatRole.USER || message.getStatus() == ChatMessageStatus.COMPLETED)</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            .filter(message -&gt; !message.getContent().isBlank())</span>
+<span class="fc" id="L129">            .map(message -&gt; new ChatResponder.ConversationMessage(message.getRole().toApiValue(), message.getContent()))</span>
+<span class="fc" id="L130">            .toList();</span>
+    }
+
+    @Transactional
+    protected StreamSession initializeStream(ChatSessionEntity session, String userId, String sessionId, String message) {
+<span class="fc" id="L135">        long now = clockProvider.now();</span>
+
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (DEFAULT_TITLE.equals(session.getTitle())) {</span>
+<span class="fc" id="L138">            session.setTitle(resolveTitle(message));</span>
+        }
+<span class="fc" id="L140">        session.setUpdatedAt(now);</span>
+<span class="fc" id="L141">        chatSessionRepository.save(session);</span>
+
+<span class="fc" id="L143">        ChatMessageEntity userMessage = new ChatMessageEntity();</span>
+<span class="fc" id="L144">        userMessage.setId(idGenerator.nextId());</span>
+<span class="fc" id="L145">        userMessage.setSessionId(sessionId);</span>
+<span class="fc" id="L146">        userMessage.setUserId(userId);</span>
+<span class="fc" id="L147">        userMessage.setRole(ChatRole.USER);</span>
+<span class="fc" id="L148">        userMessage.setContent(message);</span>
+<span class="fc" id="L149">        userMessage.setStatus(ChatMessageStatus.COMPLETED);</span>
+<span class="fc" id="L150">        userMessage.setTimestamp(now);</span>
+<span class="fc" id="L151">        chatMessageRepository.save(userMessage);</span>
+
+<span class="fc" id="L153">        ChatMessageEntity assistantMessage = new ChatMessageEntity();</span>
+<span class="fc" id="L154">        assistantMessage.setId(idGenerator.nextId());</span>
+<span class="fc" id="L155">        assistantMessage.setSessionId(sessionId);</span>
+<span class="fc" id="L156">        assistantMessage.setUserId(userId);</span>
+<span class="fc" id="L157">        assistantMessage.setRole(ChatRole.ASSISTANT);</span>
+<span class="fc" id="L158">        assistantMessage.setContent(&quot;&quot;);</span>
+<span class="fc" id="L159">        assistantMessage.setStatus(ChatMessageStatus.PENDING);</span>
+<span class="fc" id="L160">        assistantMessage.setTimestamp(now);</span>
+<span class="fc" id="L161">        chatMessageRepository.save(assistantMessage);</span>
+
+<span class="fc" id="L163">        return new StreamSession(session, userMessage, assistantMessage);</span>
+    }
+
+    @Transactional
+    protected ChatMessageEntity completeAssistantMessage(StreamSession streamSession, String content) {
+<span class="fc" id="L168">        long now = clockProvider.now();</span>
+<span class="fc" id="L169">        ChatMessageEntity assistantMessage = streamSession.assistantMessage();</span>
+<span class="fc" id="L170">        assistantMessage.setContent(content);</span>
+<span class="fc" id="L171">        assistantMessage.setStatus(ChatMessageStatus.COMPLETED);</span>
+<span class="fc" id="L172">        assistantMessage.setTimestamp(now);</span>
+<span class="fc" id="L173">        chatMessageRepository.save(assistantMessage);</span>
+
+<span class="fc" id="L175">        ChatSessionEntity session = streamSession.session();</span>
+<span class="fc" id="L176">        session.setUpdatedAt(now);</span>
+<span class="fc" id="L177">        chatSessionRepository.save(session);</span>
+<span class="fc" id="L178">        return assistantMessage;</span>
+    }
+
+    @Transactional
+    protected ChatMessageEntity markAssistantFailed(String userId, String sessionId, Exception exception) {
+<span class="fc" id="L183">        ChatSessionEntity session = requireSession(userId, sessionId);</span>
+<span class="fc" id="L184">        List&lt;ChatMessageEntity&gt; messages = chatMessageRepository.findBySessionIdAndUserIdOrderByTimestampAsc(sessionId, userId);</span>
+<span class="fc" id="L185">        ChatMessageEntity assistantMessage = messages.stream()</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">            .filter(message -&gt; message.getRole() == ChatRole.ASSISTANT)</span>
+<span class="pc" id="L187">            .reduce((first, second) -&gt; second)</span>
+<span class="pc" id="L188">            .orElseGet(() -&gt; createFailedAssistantPlaceholder(userId, sessionId));</span>
+
+<span class="fc" id="L190">        long now = clockProvider.now();</span>
+<span class="fc" id="L191">        assistantMessage.setStatus(ChatMessageStatus.FAILED);</span>
+<span class="fc" id="L192">        assistantMessage.setTimestamp(now);</span>
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        assistantMessage.setContent(assistantMessage.getContent() == null ? &quot;&quot; : assistantMessage.getContent());</span>
+<span class="fc" id="L194">        chatMessageRepository.save(assistantMessage);</span>
+<span class="fc" id="L195">        session.setUpdatedAt(now);</span>
+<span class="fc" id="L196">        chatSessionRepository.save(session);</span>
+<span class="fc" id="L197">        return assistantMessage;</span>
+    }
+
+    private ChatMessageEntity createFailedAssistantPlaceholder(String userId, String sessionId) {
+<span class="nc" id="L201">        ChatMessageEntity assistantMessage = new ChatMessageEntity();</span>
+<span class="nc" id="L202">        assistantMessage.setId(idGenerator.nextId());</span>
+<span class="nc" id="L203">        assistantMessage.setSessionId(sessionId);</span>
+<span class="nc" id="L204">        assistantMessage.setUserId(userId);</span>
+<span class="nc" id="L205">        assistantMessage.setRole(ChatRole.ASSISTANT);</span>
+<span class="nc" id="L206">        assistantMessage.setContent(&quot;&quot;);</span>
+<span class="nc" id="L207">        assistantMessage.setStatus(ChatMessageStatus.FAILED);</span>
+<span class="nc" id="L208">        assistantMessage.setTimestamp(clockProvider.now());</span>
+<span class="nc" id="L209">        return assistantMessage;</span>
+    }
+
+    private void handleStreamFailure(String userId, String sessionId, SseEmitter emitter, Exception exception) {
+<span class="fc" id="L213">        String errorCode = &quot;STREAM_FAILED&quot;;</span>
+<span class="fc" id="L214">        boolean retryable = true;</span>
+<span class="fc" id="L215">        int statusCode = HttpStatus.INTERNAL_SERVER_ERROR.value();</span>
+<span class="fc" id="L216">        String message = &quot;Stream request failed&quot;;</span>
+
+<span class="pc bpc" id="L218" title="1 of 2 branches missed.">        if (exception instanceof ChatResponderException chatResponderException) {</span>
+<span class="fc" id="L219">            errorCode = chatResponderException.getCode();</span>
+<span class="fc" id="L220">            retryable = chatResponderException.isRetryable();</span>
+<span class="fc" id="L221">            statusCode = chatResponderException.getStatusCode();</span>
+<span class="fc" id="L222">            message = chatResponderException.getMessage();</span>
+        }
+
+<span class="fc" id="L225">        log.error(&quot;chat_stream_failed userId={} sessionId={} code={} statusCode={}&quot;, userId, sessionId, errorCode, statusCode, exception);</span>
+<span class="fc" id="L226">        ChatMessageEntity failedAssistant = markAssistantFailed(userId, sessionId, exception);</span>
+        try {
+<span class="fc" id="L228">            sendEvent(emitter, &quot;error&quot;, new ChatStreamErrorEvent(</span>
+                sessionId,
+<span class="fc" id="L230">                chatMapper.toMessageResponse(failedAssistant),</span>
+                message,
+                errorCode,
+                retryable,
+                statusCode
+            ));
+<span class="nc" id="L236">        } catch (IOException ioException) {</span>
+<span class="nc" id="L237">            emitter.completeWithError(ioException);</span>
+<span class="nc" id="L238">            return;</span>
+<span class="fc" id="L239">        }</span>
+<span class="fc" id="L240">        emitter.complete();</span>
+<span class="fc" id="L241">    }</span>
+
+    private void sendEvent(SseEmitter emitter, String eventName, Object payload) throws IOException {
+<span class="fc" id="L244">        emitter.send(SseEmitter.event().name(eventName).data(payload));</span>
+<span class="fc" id="L245">    }</span>
+
+    private ChatSessionEntity requireSession(String userId, String sessionId) {
+<span class="fc" id="L248">        return chatSessionRepository.findByIdAndUserId(sessionId, userId)</span>
+<span class="fc" id="L249">            .orElseThrow(() -&gt; new ApiException(HttpStatus.NOT_FOUND, &quot;Chat session not found&quot;));</span>
+    }
+
+    private String resolveTitle(String firstQuestion) {
+<span class="pc bpc" id="L253" title="2 of 4 branches missed.">        if (firstQuestion == null || firstQuestion.isBlank()) {</span>
+<span class="nc" id="L254">            return DEFAULT_TITLE;</span>
+        }
+<span class="fc" id="L256">        String trimmed = firstQuestion.trim();</span>
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        return trimmed.length() &lt;= 20 ? trimmed : trimmed.substring(0, 20);</span>
+    }
+
+    private final class ChunkAccumulator {
+
+        private final String assistantMessageId;
+        private final SseEmitter emitter;
+        private final StringBuilder contentBuilder;
+        private int index;
+
+<span class="fc" id="L267">        private ChunkAccumulator(String assistantMessageId, SseEmitter emitter, StringBuilder contentBuilder) {</span>
+<span class="fc" id="L268">            this.assistantMessageId = assistantMessageId;</span>
+<span class="fc" id="L269">            this.emitter = emitter;</span>
+<span class="fc" id="L270">            this.contentBuilder = contentBuilder;</span>
+<span class="fc" id="L271">            this.index = 0;</span>
+<span class="fc" id="L272">        }</span>
+
+        private void append(String chunk) {
+            try {
+<span class="fc" id="L276">                contentBuilder.append(chunk);</span>
+<span class="fc" id="L277">                sendEvent(emitter, &quot;chunk&quot;, new ChatStreamChunkEvent(assistantMessageId, index, chunk));</span>
+<span class="fc" id="L278">                index += 1;</span>
+<span class="nc" id="L279">            } catch (IOException exception) {</span>
+<span class="nc" id="L280">                throw new ChatResponderException(</span>
+                    &quot;Stream response failed&quot;,
+                    &quot;SSE_WRITE_FAILED&quot;,
+                    true,
+<span class="nc" id="L284">                    HttpStatus.BAD_GATEWAY.value(),</span>
+                    exception
+                );
+<span class="fc" id="L287">            }</span>
+<span class="fc" id="L288">        }</span>
+    }
+
+<span class="fc" id="L291">    public record StreamSession(</span>
+        ChatSessionEntity session,
+        ChatMessageEntity userMessage,
+        ChatMessageEntity assistantMessage
+    ) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">kaoyan-backend</a> &gt; <a href="index.source.html" class="el_package">com.frontier.kaoyan.backend.config</a> &gt; <span class="el_source">AppProperties.java</span></div><h1>AppProperties.java</h1><pre class="source lang-java linenums">package com.frontier.kaoyan.backend.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = &quot;app&quot;)
+<span class="fc" id="L6">public class AppProperties {</span>
+
+<span class="fc" id="L8">    private final Cors cors = new Cors();</span>
+<span class="fc" id="L9">    private final Identity identity = new Identity();</span>
+<span class="fc" id="L10">    private final Ai ai = new Ai();</span>
+
+    public Cors getCors() {
+<span class="fc" id="L13">        return cors;</span>
+    }
+
+    public Identity getIdentity() {
+<span class="fc" id="L17">        return identity;</span>
+    }
+
+    public Ai getAi() {
+<span class="fc" id="L21">        return ai;</span>
+    }
+
+<span class="fc" id="L24">    public static class Cors {</span>
+<span class="fc" id="L25">        private String allowedOrigin = &quot;http://localhost:5173&quot;;</span>
+
+        public String getAllowedOrigin() {
+<span class="fc" id="L28">            return allowedOrigin;</span>
+        }
+
+        public void setAllowedOrigin(String allowedOrigin) {
+<span class="fc" id="L32">            this.allowedOrigin = allowedOrigin;</span>
+<span class="fc" id="L33">        }</span>
+    }
+
+<span class="fc" id="L36">    public static class Identity {</span>
+<span class="fc" id="L37">        private String demoUserId = &quot;demo-user&quot;;</span>
+<span class="fc" id="L38">        private String demoNickname = &quot;Demo User&quot;;</span>
+
+        public String getDemoUserId() {
+<span class="fc" id="L41">            return demoUserId;</span>
+        }
+
+        public void setDemoUserId(String demoUserId) {
+<span class="fc" id="L45">            this.demoUserId = demoUserId;</span>
+<span class="fc" id="L46">        }</span>
+
+        public String getDemoNickname() {
+<span class="fc" id="L49">            return demoNickname;</span>
+        }
+
+        public void setDemoNickname(String demoNickname) {
+<span class="fc" id="L53">            this.demoNickname = demoNickname;</span>
+<span class="fc" id="L54">        }</span>
+    }
+
+<span class="fc" id="L57">    public static class Ai {</span>
+        private boolean enabled;
+<span class="fc" id="L59">        private String apiKey = &quot;&quot;;</span>
+<span class="fc" id="L60">        private String baseUrl = &quot;https://open.bigmodel.cn/api/paas/v4&quot;;</span>
+<span class="fc" id="L61">        private String model = &quot;glm-4-flash&quot;;</span>
+<span class="fc" id="L62">        private long timeoutMs = 60000L;</span>
+<span class="fc" id="L63">        private int maxHistoryMessages = 20;</span>
+<span class="fc" id="L64">        private String systemPrompt = &quot;你是考研学习助手，请使用清晰、诚实、结构化的中文回答，优先提供可执行建议，不要夸大结论。&quot;;</span>
+
+        public boolean isEnabled() {
+<span class="nc" id="L67">            return enabled;</span>
+        }
+
+        public void setEnabled(boolean enabled) {
+<span class="fc" id="L71">            this.enabled = enabled;</span>
+<span class="fc" id="L72">        }</span>
+
+        public String getApiKey() {
+<span class="fc" id="L75">            return apiKey;</span>
+        }
+
+        public void setApiKey(String apiKey) {
+<span class="fc" id="L79">            this.apiKey = apiKey;</span>
+<span class="fc" id="L80">        }</span>
+
+        public String getBaseUrl() {
+<span class="fc" id="L83">            return baseUrl;</span>
+        }
+
+        public void setBaseUrl(String baseUrl) {
+<span class="fc" id="L87">            this.baseUrl = baseUrl;</span>
+<span class="fc" id="L88">        }</span>
+
+        public String getModel() {
+<span class="fc" id="L91">            return model;</span>
+        }
+
+        public void setModel(String model) {
+<span class="fc" id="L95">            this.model = model;</span>
+<span class="fc" id="L96">        }</span>
+
+        public long getTimeoutMs() {
+<span class="fc" id="L99">            return timeoutMs;</span>
+        }
+
+        public void setTimeoutMs(long timeoutMs) {
+<span class="fc" id="L103">            this.timeoutMs = timeoutMs;</span>
+<span class="fc" id="L104">        }</span>
+
+        public int getMaxHistoryMessages() {
+<span class="fc" id="L107">            return maxHistoryMessages;</span>
+        }
+
+        public void setMaxHistoryMessages(int maxHistoryMessages) {
+<span class="fc" id="L111">            this.maxHistoryMessages = maxHistoryMessages;</span>
+<span class="fc" id="L112">        }</span>
+
+        public String getSystemPrompt() {
+<span class="fc" id="L115">            return systemPrompt;</span>
+        }
+
+        public void setSystemPrompt(String systemPrompt) {
+<span class="fc" id="L119">            this.systemPrompt = systemPrompt;</span>
+<span class="fc" id="L120">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
